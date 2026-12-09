@@ -1,52 +1,58 @@
-# Analisador Léxico, Sintático e Semântico — MiniLang (Python + PLY)
+# MiniLang Compiler (Python + PLY + FastAPI)
 
-Implementação completa de um analisador **léxico, sintático (LALR(1)) e semântico** para a mini-linguagem **MiniLang** (`.ml`), utilizando **Python 3** e o gerador **PLY (Python Lex-Yacc)**.
+Analisador lexico, sintatico (LALR(1)) e semantico completo para a linguagem **MiniLang** (`.ml`), implementado em Python com **PLY (Python Lex-Yacc)** e exposto tanto via **CLI** quanto via **API REST em FastAPI**.
 
-## Estrutura do Projeto
+## Pipeline do Compilador
 
-```text
-ASSAv3/
-├── main.py                      # CLI executável do analisador integrado
-├── requirements.txt             # Dependências (ply==3.11)
-├── RELATORIO.md                 # Relatório técnico completo da atividade
-├── src/
-│   ├── lexer.py                 # Especificação léxica (ply.lex — equiv. .flex)
-│   ├── parser.py                # Especificação sintática GLC (ply.yacc — equiv. .cup)
-│   ├── ast_nodes.py             # Nós da Árvore Sintática Abstrata (AST) e impressão em árvore
-│   ├── symbol_table.py          # Tabela de Símbolos com escopos léxicos aninhados
-│   ├── semantic.py              # Regras semânticas (escopo, tipos, controle de fluxo)
-│   ├── analyzer.py              # Orquestrador integrado do pipeline
-│   └── errors.py                # Diagnósticos formatados com linha, coluna e ponteiro
-├── examples/
-│   ├── valido_completo.ml       # Código válido completo (todos os recursos)
-│   ├── valido_escopos.ml        # Código válido focado em escopos e shadowing
-│   ├── invalido_lexico.ml       # Código com erros léxicos
-│   ├── invalido_sintatico.ml    # Código com erros sintáticos
-│   └── invalido_semantico.ml    # Código com erros semânticos
-└── tests/
-    └── test_analyzer.py         # Suíte de testes unitários automatizados
+```mermaid
+flowchart LR
+    SRC[Codigo .ml] --> LEX[Analise Lexica - Tokens]
+    LEX --> PAR[Parser LALR 1 - AST]
+    PAR --> SEM[Analise Semantica - Escopos e Tipos]
+    SEM --> OUT[AST + Tabela de Simbolos + Diagnosticos]
 ```
 
-## Instalação e Execução
+## Recursos implementados
+
+- **Analise lexica (`src/lexer.py`):** reconhecimento de palavras-chave, tipos (`int`, `float`, `string`, `bool`), operadores, comentarios de linha/bloco e rastreamento preciso de linha e coluna.
+- **Analise sintatica LALR(1) (`src/parser.py`):** construcao da Arvore Sintatica Abstrata (`src/ast_nodes.py`) para declaracoes, expressoes, `if/else`, `while`, `for`, `break/continue`, `read/print` e recuperacao de erros.
+- **Analise semantica (`src/semantic.py`):** tabela de simbolos com escopos aninhados e shadowing (`src/symbol_table.py`), verificacao de tipos com promocao implicita `int -> float`, uso antes de declaracao e validacao de `break/continue` dentro de lacos.
+- **Interface CLI e REST API:** uso local por linha de comando (`main.py`) ou servico HTTP com Swagger em FastAPI (`src/api.py`).
+
+## Como rodar
+
+### Instalacao
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### Via CLI
+```bash
+python main.py examples/valido_completo.ml --tokens
+```
+
+### Via API REST (FastAPI)
+```bash
+uvicorn src.api:app --reload
+```
+Acesse o Swagger em `http://127.0.0.1:8000/docs`.
+
+Exemplo de chamada:
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"source": "int x = 5;\nfloat y = x + 1.5;\nprint(y);"}'
+```
+
+### Via Docker
+```bash
+docker compose up --build
+```
+
+## Testes
 
 ```bash
-# 1. Criar ambiente virtual e instalar dependências
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-
-# 2. Analisar um arquivo fonte (exibe AST, Tabela de Símbolos e diagnósticos)
-.venv/bin/python main.py examples/valido_escopos.ml
-
-# 3. Exibir também a tabela de tokens da fase léxica
-.venv/bin/python main.py examples/valido_escopos.ml --tokens
-
-# 4. Analisar arquivos com erros léxicos, sintáticos e semânticos
-.venv/bin/python main.py examples/invalido_lexico.ml
-.venv/bin/python main.py examples/invalido_sintatico.ml
-.venv/bin/python main.py examples/invalido_semantico.ml
-
-# 5. Executar a suíte de testes automatizados
-.venv/bin/python -m unittest discover -s tests -v
+pytest -v
 ```
-
-Para a especificação formal da gramática (GLC), regras semânticas, arquitetura e exemplos de saída, consulte [RELATORIO.md](RELATORIO.md).
