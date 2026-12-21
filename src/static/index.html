@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniLang Playground</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --border: #cfd5dd;
+    --text: #1b222c;
+    --muted: #55606e;
+    --accent: #0b62b5;
+    --on-accent: #ffffff;
+    --error: #b3261e;
+    --warning: #8a5300;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c;
+      --surface: #1a2029;
+      --border: #38424f;
+      --text: #e4e8ee;
+      --muted: #a0abb9;
+      --accent: #7ab8f5;
+      --on-accent: #0c1722;
+      --error: #ff9d94;
+      --warning: #f0bd6a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem 1rem;
+    padding: .75rem 1rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.15rem; }
+  header p { margin: 0; color: var(--muted); font-size: .9rem; }
+  header nav { margin-left: auto; font-size: .9rem; }
+  a { color: var(--accent); }
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1rem;
+  }
+  section { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-height: 2.5rem; }
+  label { font-size: .9rem; font-weight: 600; }
+  select, button { font: inherit; font-size: .95rem; min-height: 2.5rem; border-radius: 6px; }
+  select {
+    max-width: 100%;
+    padding: 0 .5rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  #run {
+    margin-left: auto;
+    padding: 0 1.25rem;
+    font-weight: 600;
+    color: var(--on-accent);
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    cursor: pointer;
+  }
+  #run:disabled { opacity: .6; cursor: progress; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .editor, #stdin, .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .editor { flex: 1; display: flex; min-height: 24rem; overflow: hidden; }
+  .editor:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #gutter, #source, #stdin, .panel pre { font: 14px/1.55 var(--mono); tab-size: 4; }
+  #gutter {
+    margin: 0;
+    padding: .75rem .5rem;
+    min-width: 3rem;
+    overflow: hidden;
+    text-align: right;
+    color: var(--muted);
+    border-right: 1px solid var(--border);
+    user-select: none;
+  }
+  textarea { color: inherit; background: transparent; resize: none; }
+  #source { flex: 1; min-width: 0; padding: .75rem; border: 0; outline: 0; }
+  #stdin { padding: .5rem .75rem; resize: vertical; }
+  .hint { margin: 0; color: var(--muted); font-size: .85rem; }
+  [role="tablist"] { display: flex; flex-wrap: wrap; gap: .25rem; }
+  [role="tab"] {
+    padding: 0 .75rem;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    cursor: pointer;
+  }
+  [role="tab"][aria-selected="true"] {
+    color: var(--text);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  .panel { flex: 1; min-height: 16rem; max-height: calc(100vh - 11rem); padding: .75rem; overflow: auto; }
+  .panel pre { margin: 0; }
+  #output pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .panel ul { margin: 0; padding: 0; list-style: none; }
+  .panel li + li { margin-top: .25rem; }
+  .diagnostic {
+    width: 100%;
+    padding: .5rem .75rem;
+    text-align: left;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-left: 4px solid var(--error);
+    border-radius: 0;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .diagnostic:hover { background: var(--bg); }
+  .diagnostic strong { display: block; font-size: .8rem; color: var(--error); }
+  .diagnostic.warning { border-left-color: var(--warning); }
+  .diagnostic.warning strong { color: var(--warning); }
+  @media (max-width: 800px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    .editor { min-height: 18rem; }
+    .panel { max-height: 70vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>MiniLang Playground</h1>
+  <p>Análise, bytecode e execução em máquina virtual</p>
+  <nav><a href="/docs">Documentação da API</a></nav>
+</header>
+
+<main>
+  <section aria-label="Programa">
+    <div class="toolbar">
+      <label for="examples">Exemplo</label>
+      <select id="examples"></select>
+      <button id="run" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">Executar</button>
+    </div>
+    <label for="source">Código-fonte</label>
+    <div class="editor">
+      <pre id="gutter" aria-hidden="true">1</pre>
+      <textarea id="source" wrap="off" maxlength="50000" spellcheck="false"
+        autocapitalize="off" autocomplete="off"></textarea>
+    </div>
+    <label for="stdin">Entrada do programa</label>
+    <textarea id="stdin" rows="3" maxlength="10000" spellcheck="false"
+      autocapitalize="off" autocomplete="off" aria-describedby="stdin-hint"></textarea>
+    <p id="stdin-hint" class="hint">Cada <code>read()</code> consome uma linha. Ctrl+Enter ou ⌘+Enter executa.</p>
+  </section>
+
+  <section aria-label="Resultado">
+    <div class="toolbar" role="tablist" aria-label="Resultado">
+      <button type="button" role="tab" id="tab-output" aria-controls="output">Saída</button>
+      <button type="button" role="tab" id="tab-diagnostics" aria-controls="diagnostics">Diagnósticos</button>
+      <button type="button" role="tab" id="tab-ast" aria-controls="ast">AST</button>
+      <button type="button" role="tab" id="tab-bytecode" aria-controls="bytecode">Bytecode</button>
+    </div>
+    <div class="panel" role="tabpanel" id="output" aria-labelledby="tab-output" tabindex="0"><pre></pre></div>
+    <div class="panel" role="tabpanel" id="diagnostics" aria-labelledby="tab-diagnostics" tabindex="0"><ul></ul></div>
+    <div class="panel" role="tabpanel" id="ast" aria-labelledby="tab-ast" tabindex="0"><pre></pre></div>
+    <div class="panel" role="tabpanel" id="bytecode" aria-labelledby="tab-bytecode" tabindex="0"><pre></pre></div>
+    <p id="status" class="hint" role="status"></p>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+// Todo texto vindo do usuário ou da API entra na página por textContent ou value.
+const $ = (id) => document.getElementById(id);
+const source = $("source");
+const stdin = $("stdin");
+const picker = $("examples");
+const runButton = $("run");
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+let examples = [];
+let currentExample = "";
+let edited = false;
+
+function updateGutter() {
+  const count = source.value.split("\n").length;
+  $("gutter").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+  $("gutter").scrollTop = source.scrollTop;
+}
+
+function selectTab(selected) {
+  for (const tab of tabs) {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !active;
+  }
+}
+
+function setText(panel, text) {
+  $(panel).querySelector("pre").textContent = text;
+}
+
+function goTo(line, column) {
+  const lines = source.value.split("\n");
+  const before = lines.slice(0, line - 1).reduce((total, text) => total + text.length + 1, 0);
+  // A API conta caracteres; o textarea conta unidades UTF-16
+  const prefix = [...(lines[line - 1] ?? "")].slice(0, column - 1).join("");
+  const position = before + prefix.length;
+  source.focus();
+  source.setSelectionRange(position, position + 1);
+  const lineHeight = parseFloat(getComputedStyle(source).lineHeight);
+  source.scrollTop = Math.max(0, (line - 4) * lineHeight);
+}
+
+function showDiagnostics(items) {
+  $("tab-diagnostics").textContent = items.length ? `Diagnósticos (${items.length})` : "Diagnósticos";
+  const list = $("diagnostics").querySelector("ul");
+  if (!items.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "Nenhum erro ou aviso.";
+    list.replaceChildren(empty);
+    return;
+  }
+  list.replaceChildren(...items.map((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = item.phase.startsWith("AVISO") ? "diagnostic warning" : "diagnostic";
+    const title = document.createElement("strong");
+    title.textContent = `${item.phase}, linha ${item.line}, coluna ${item.column}`;
+    const message = document.createElement("span");
+    message.textContent = item.message;
+    button.append(title, message);
+    button.addEventListener("click", () => goTo(item.line, item.column));
+    const row = document.createElement("li");
+    row.append(button);
+    return row;
+  }));
+}
+
+function clearResults() {
+  setText("output", "");
+  setText("ast", "");
+  setText("bytecode", "");
+  $("tab-diagnostics").textContent = "Diagnósticos";
+  $("diagnostics").querySelector("ul").replaceChildren();
+}
+
+async function request(path, body) {
+  const options = body && {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  if (!response.ok) throw new Error(`o servidor respondeu ${response.status}`);
+  return response.json();
+}
+
+async function run() {
+  if (runButton.disabled) return;
+  if (!source.value) {
+    $("status").textContent = "Escreva um programa antes de executar.";
+    source.focus();
+    return;
+  }
+  const program = { source: source.value };
+  const input = stdin.value;
+  runButton.disabled = true;
+  $("status").textContent = "Executando…";
+  clearResults();
+  try {
+    const analysis = await request("/api/v1/analyze", { ...program, include_tokens: false });
+    setText("ast", analysis.ast_tree ?? "A AST não foi construída por causa dos erros de sintaxe.");
+    setText("bytecode", analysis.bytecode ?? "O bytecode só é gerado para programas sem erros.");
+
+    const execution = await request("/api/v1/run", { ...program, stdin: input });
+    setText("output", execution.output);
+    showDiagnostics([...execution.errors, ...execution.warnings]);
+    selectTab($(analysis.success ? "tab-output" : "tab-diagnostics"));
+    if (execution.success) {
+      $("status").textContent = `Concluído em ${execution.steps.toLocaleString("pt-BR")} passos.`;
+    } else {
+      const [error] = execution.errors;
+      $("status").textContent = `Falhou na linha ${error.line}: ${error.message}`;
+    }
+  } catch (error) {
+    $("status").textContent = `Não foi possível executar: ${error.message}.`;
+  } finally {
+    runButton.disabled = false;
+  }
+}
+
+function loadExample(name) {
+  const example = examples.find((item) => item.name === name);
+  if (!example) return;
+  currentExample = picker.value = name;
+  source.value = example.source;
+  stdin.value = example.stdin;
+  edited = false;
+  source.scrollTop = 0;
+  updateGutter();
+  clearResults();
+  $("status").textContent = "";
+}
+
+async function loadExamples() {
+  try {
+    examples = await request("/api/v1/examples");
+  } catch (error) {
+    $("status").textContent = `Não foi possível carregar os exemplos: ${error.message}.`;
+    return;
+  }
+  picker.replaceChildren(...examples.map((item) => new Option(item.name, item.name)));
+  if (!edited) loadExample("primos.ml");
+}
+
+source.addEventListener("input", () => { edited = true; updateGutter(); });
+source.addEventListener("scroll", () => { $("gutter").scrollTop = source.scrollTop; });
+runButton.addEventListener("click", run);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    run();
+  }
+});
+picker.addEventListener("change", () => {
+  if (edited && !confirm("Descartar as alterações no código atual?")) {
+    picker.value = currentExample;
+    return;
+  }
+  loadExample(picker.value);
+});
+tabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const target = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[target]);
+    tabs[target].focus();
+  });
+});
+
+selectTab(tabs[0]);
+loadExamples();
+</script>
+</body>
+</html>

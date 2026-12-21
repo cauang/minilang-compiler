@@ -14,6 +14,7 @@ class Symbol:
     scope_name: str
     line: int
     column: int
+    slot: int  # posição da variável na memória da máquina virtual
     category: str = "variável"
     initialized: bool = False
     used: bool = False
@@ -57,6 +58,7 @@ class SymbolTable:
 
     def __init__(self) -> None:
         self._next_scope_id = 1
+        self._next_slot = 0
         self.global_scope = Scope(scope_id=0, name="global", depth=0, parent=None)
         self.current_scope: Scope = self.global_scope
         self.all_scopes: List[Scope] = [self.global_scope]
@@ -96,10 +98,14 @@ class SymbolTable:
             scope_name=self.current_scope.name,
             line=line,
             column=column,
+            slot=self._next_slot,
             category=category,
             initialized=initialized,
         )
-        return self.current_scope.declare(symbol)
+        existing = self.current_scope.declare(symbol)
+        if existing is None:
+            self._next_slot += 1
+        return existing
 
     def lookup(self, name: str) -> Optional[Symbol]:
         return self.current_scope.lookup(name)
@@ -140,10 +146,7 @@ class SymbolTable:
             for sym in symbols
         ]
 
-        widths = [
-            max(len(headers[i]), *(len(row[i]) for row in rows))
-            for i in range(len(headers))
-        ]
+        widths = [max(len(headers[i]), *(len(row[i]) for row in rows)) for i in range(len(headers))]
 
         def fmt_row(cols: List[str]) -> str:
             return "│ " + " │ ".join(col.ljust(widths[i]) for i, col in enumerate(cols)) + " │"

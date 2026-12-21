@@ -13,8 +13,8 @@ from typing import List, Optional
 import ply.yacc as yacc
 
 from src.ast_nodes import (
-    ASTNode,
     Assign,
+    ASTNode,
     BinaryOp,
     Block,
     BreakStmt,
@@ -40,17 +40,13 @@ class MiniLangParser:
     tokens = tokens
     start = "program"
 
-    def __init__(self, write_tables: bool = True, debug: bool = False) -> None:
+    def __init__(self) -> None:
         self.lexer_wrapper = MiniLangLexer()
         self.source: str = ""
         self.errors: List[Diagnostic] = []
-        self.parser = yacc.yacc(
-            module=self,
-            write_tables=write_tables,
-            debug=debug,
-            tabmodule="src.parsetab",
-            outputdir="src",
-        )
+        # As tabelas LALR(1) são geradas em memória (poucos milissegundos): nada é
+        # gravado em disco, então o pacote roda em sistema de arquivos somente leitura.
+        self.parser = yacc.yacc(module=self, write_tables=False, debug=False)
 
     def _col(self, p: yacc.YaccProduction, index: int) -> int:
         return find_column(self.source, p.lexpos(index))
@@ -78,16 +74,16 @@ class MiniLangParser:
 
     def p_stmt_simple(self, p: yacc.YaccProduction) -> None:
         """stmt : var_decl SEMI
-                | assign_expr SEMI
-                | print_stmt SEMI
-                | read_stmt SEMI"""
+        | assign_expr SEMI
+        | print_stmt SEMI
+        | read_stmt SEMI"""
         p[0] = p[1]
 
     def p_stmt_compound(self, p: yacc.YaccProduction) -> None:
         """stmt : if_stmt
-                | while_stmt
-                | for_stmt
-                | block"""
+        | while_stmt
+        | for_stmt
+        | block"""
         p[0] = p[1]
 
     def p_stmt_break(self, p: yacc.YaccProduction) -> None:
@@ -133,9 +129,9 @@ class MiniLangParser:
 
     def p_type_spec(self, p: yacc.YaccProduction) -> None:
         """type_spec : INT
-                     | FLOAT
-                     | BOOL
-                     | STRING"""
+        | FLOAT
+        | BOOL
+        | STRING"""
         p[0] = p[1]
 
     def p_assign_expr(self, p: yacc.YaccProduction) -> None:
@@ -163,7 +159,7 @@ class MiniLangParser:
 
     def p_if_stmt_else(self, p: yacc.YaccProduction) -> None:
         """if_stmt : IF LPAREN expr RPAREN block ELSE block
-                   | IF LPAREN expr RPAREN block ELSE if_stmt"""
+        | IF LPAREN expr RPAREN block ELSE if_stmt"""
         p[0] = IfStmt(
             condition=p[3],
             then_branch=p[5],
@@ -194,18 +190,18 @@ class MiniLangParser:
 
     def p_for_init(self, p: yacc.YaccProduction) -> None:
         """for_init : var_decl
-                    | assign_expr
-                    | empty"""
+        | assign_expr
+        | empty"""
         p[0] = p[1]
 
     def p_for_cond(self, p: yacc.YaccProduction) -> None:
         """for_cond : expr
-                    | empty"""
+        | empty"""
         p[0] = p[1]
 
     def p_for_update(self, p: yacc.YaccProduction) -> None:
         """for_update : assign_expr
-                      | empty"""
+        | empty"""
         p[0] = p[1]
 
     # =========================================================================
@@ -258,7 +254,7 @@ class MiniLangParser:
 
     def p_equality_bin(self, p: yacc.YaccProduction) -> None:
         """equality : equality EQ relational
-                    | equality NEQ relational"""
+        | equality NEQ relational"""
         p[0] = BinaryOp(
             operator=p[2],
             left=p[1],
@@ -273,9 +269,9 @@ class MiniLangParser:
 
     def p_relational_bin(self, p: yacc.YaccProduction) -> None:
         """relational : relational LT additive
-                      | relational LE additive
-                      | relational GT additive
-                      | relational GE additive"""
+        | relational LE additive
+        | relational GT additive
+        | relational GE additive"""
         p[0] = BinaryOp(
             operator=p[2],
             left=p[1],
@@ -290,7 +286,7 @@ class MiniLangParser:
 
     def p_additive_bin(self, p: yacc.YaccProduction) -> None:
         """additive : additive PLUS multiplicative
-                    | additive MINUS multiplicative"""
+        | additive MINUS multiplicative"""
         p[0] = BinaryOp(
             operator=p[2],
             left=p[1],
@@ -305,8 +301,8 @@ class MiniLangParser:
 
     def p_multiplicative_bin(self, p: yacc.YaccProduction) -> None:
         """multiplicative : multiplicative TIMES unary
-                          | multiplicative DIVIDE unary
-                          | multiplicative MOD unary"""
+        | multiplicative DIVIDE unary
+        | multiplicative MOD unary"""
         p[0] = BinaryOp(
             operator=p[2],
             left=p[1],
@@ -321,7 +317,7 @@ class MiniLangParser:
 
     def p_unary_op(self, p: yacc.YaccProduction) -> None:
         """unary : NOT unary
-                 | MINUS unary"""
+        | MINUS unary"""
         p[0] = UnaryOp(
             operator=p[1],
             operand=p[2],
@@ -347,7 +343,7 @@ class MiniLangParser:
 
     def p_primary_bool(self, p: yacc.YaccProduction) -> None:
         """primary : TRUE
-                   | FALSE"""
+        | FALSE"""
         p[0] = Literal(value=p[1], literal_type="bool", line=p.lineno(1), column=self._col(p, 1))
 
     def p_primary_id(self, p: yacc.YaccProduction) -> None:
@@ -369,18 +365,20 @@ class MiniLangParser:
     def p_error(self, tok) -> None:
         if tok is not None:
             col = find_column(self.source, tok.lexpos)
+            # TRUE/FALSE carregam bool do Python; a mensagem mostra a grafia da linguagem
+            lexeme = tok.type.lower() if tok.type in ("TRUE", "FALSE") else tok.value
             self.errors.append(
                 Diagnostic(
                     phase=DiagnosticPhase.SYNTAX,
-                    message=f"Token inesperado '{tok.value}' (tipo {tok.type}).",
+                    message=f"Token inesperado '{lexeme}' (tipo {tok.type}).",
                     line=tok.lineno,
                     column=col,
                 )
             )
         else:
-            lines = self.source.splitlines()
-            eof_line = max(1, len(lines))
-            eof_col = len(lines[-1]) + 1 if lines else 1
+            lines = self.source.rstrip().split("\n")
+            eof_line = len(lines)
+            eof_col = len(lines[-1]) + 1
             self.errors.append(
                 Diagnostic(
                     phase=DiagnosticPhase.SYNTAX,

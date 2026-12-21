@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import io
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from src.analyzer import MiniLangAnalyzer
 from src.errors import DiagnosticPhase
@@ -18,15 +18,17 @@ EXAMPLES_DIR = ROOT_DIR / "examples"
 class TestMiniLangAnalyzer(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.analyzer = MiniLangAnalyzer(write_tables=False)
+        cls.analyzer = MiniLangAnalyzer()
 
     def test_grammar_has_no_lalr_conflicts(self) -> None:
         """Verifica se a gramática LALR(1) gerada pelo PLY tem zero conflitos."""
         stderr_buf = io.StringIO()
         with contextlib.redirect_stderr(stderr_buf):
-            parser_obj = MiniLangParser(write_tables=False, debug=False)
+            parser_obj = MiniLangParser()
         self.assertIsNotNone(parser_obj.parser)
-        self.assertEqual(stderr_buf.getvalue(), "", f"Avisos/conflitos PLY: {stderr_buf.getvalue()}")
+        self.assertEqual(
+            stderr_buf.getvalue(), "", f"Avisos/conflitos PLY: {stderr_buf.getvalue()}"
+        )
 
     def test_valid_complete_example(self) -> None:
         source = (EXAMPLES_DIR / "valido_completo.ml").read_text(encoding="utf-8")
@@ -55,7 +57,7 @@ class TestMiniLangAnalyzer(unittest.TestCase):
         self.assertIn((2, 16), positions)  # '@'
         self.assertIn((3, 15), positions)  # '$'
         self.assertIn((4, 19), positions)  # string não fechada
-        self.assertIn((6, 1), positions)   # comentário não fechado
+        self.assertIn((6, 1), positions)  # comentário não fechado
 
     def test_syntax_errors_detected(self) -> None:
         source = (EXAMPLES_DIR / "invalido_sintatico.ml").read_text(encoding="utf-8")

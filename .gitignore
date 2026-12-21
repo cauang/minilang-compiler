@@ -1,11 +1,6 @@
 .venv/
 __pycache__/
-*.pyc
-src/parsetab.py
-src/parser.out
-.DS_Store
-
-.venv/
 .pytest_cache/
-parsetab.py
-parser.out
+.ruff_cache/
+.coverage
+.DS_Store

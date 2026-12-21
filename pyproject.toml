@@ -1,9 +1,23 @@
 [project]
 name = "minilang-compiler"
 version = "1.0.0"
-description = "Lexical, LALR(1) syntax, and semantic analyzer for MiniLang in Python + PLY with CLI and FastAPI REST interface."
+description = "Compiler for MiniLang in Python + PLY: LALR(1) front end, stack bytecode and virtual machine, with CLI and FastAPI."
 requires-python = ">=3.11"
+license = "MIT"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src", "main"]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "W"]
+# Mensagens de diagnóstico em português passam de 100 colunas; o formatador cuida do resto.
+ignore = ["E501"]

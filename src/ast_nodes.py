@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, List, Optional, Tuple
+import json
+from dataclasses import dataclass, field, fields
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.symbol_table import Symbol
 
 
 @dataclass
@@ -16,6 +19,19 @@ class ASTNode:
 
     def children(self) -> List[Tuple[str, Any]]:
         return []
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Representação estruturada do nó, pronta para serialização em JSON."""
+        data: Dict[str, Any] = {"type": self.__class__.__name__}
+        for item in fields(self):
+            value = getattr(self, item.name)
+            if isinstance(value, ASTNode):
+                data[item.name] = value.to_dict()
+            elif isinstance(value, list):
+                data[item.name] = [child.to_dict() for child in value]
+            elif item.name != "symbol":
+                data[item.name] = value
+        return data
 
     def format_tree(self) -> str:
         lines: List[str] = [self.label()]
@@ -75,6 +91,7 @@ class VarDecl(ASTNode):
     var_type: str = ""
     name: str = ""
     initializer: Optional[ASTNode] = None
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         return f"VarDecl({self.var_type} {self.name}) [lin {self.line}, col {self.column}]"
@@ -89,6 +106,7 @@ class VarDecl(ASTNode):
 class Assign(ASTNode):
     name: str = ""
     value: Optional[ASTNode] = None
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         return f"Assign({self.name}) [lin {self.line}, col {self.column}]"
@@ -171,6 +189,7 @@ class PrintStmt(ASTNode):
 @dataclass
 class ReadStmt(ASTNode):
     name: str = ""
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         return f"ReadStmt({self.name}) [lin {self.line}, col {self.column}]"
@@ -228,7 +247,8 @@ class Literal(ASTNode):
     literal_type: str = ""
 
     def label(self) -> str:
-        repr_val = f'"{self.value}"' if self.literal_type == "string" else repr(self.value)
+        # Notação JSON: strings com escapes em uma única linha e booleanos como na linguagem
+        repr_val = json.dumps(self.value, ensure_ascii=False)
         return f"Literal({self.literal_type}: {repr_val}) [lin {self.line}, col {self.column}]"
 
 
@@ -236,6 +256,7 @@ class Literal(ASTNode):
 class Identifier(ASTNode):
     name: str = ""
     inferred_type: Optional[str] = None
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         type_info = f" : {self.inferred_type}" if self.inferred_type else ""

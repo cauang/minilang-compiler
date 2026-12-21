@@ -1,12 +1,13 @@
 # Relatório Técnico — Analisador Léxico, Sintático e Semântico com PLY (MiniLang)
 
 **Aluno:** Cauan Gomes dos Santos Barbosa  
-**Matrícula:** 2020519  
 **Disciplina:** Compiladores  
 **Atividade:** 3. Analisador sintático e semântico com geradores de código  
-**Repositório GitHub:** https://github.com/cauang/ASSAv3  
+**Repositório GitHub:** https://github.com/cauang/minilang-compiler  
 **Linguagem e Ferramenta Geradora:** Python 3 + **PLY 3.11** (`ply.lex` e `ply.yacc`, equivalentes em Python a Flex/Bison e JFlex/JCup)  
 **Mini-linguagem definida:** **MiniLang** (extensão `.ml`)
+
+> A entrega original cobria a análise léxica, sintática e semântica. O back-end (geração de bytecode e máquina virtual) foi acrescentado depois e está resumido na seção 5.3; a referência completa está em [BYTECODE.md](BYTECODE.md).
 
 ---
 
@@ -161,6 +162,7 @@ Cada entrada (`Symbol`) armazena:
 | `sym_type` | Tipo estático (`int`, `float`, `bool`, `string`) |
 | `category` | Categoria sintática/semântica (`variável`) |
 | `line` / `column` | Posição exata da declaração no código-fonte |
+| `slot` | Índice da variável na memória da máquina virtual |
 | `initialized` | Indica se recebeu valor (na declaração, em atribuição ou via `read`) |
 | `used` | Indica se foi lida em alguma expressão |
 
@@ -214,16 +216,18 @@ No ecossistema Python/PLY, as especificações equivalentes aos arquivos `.flex`
 - Define o dicionário `RESERVED` e a lista `tokens` compartilhada com o parser.
 - Especifica expressões regulares para operadores compostos (`==`, `!=`, `<=`, `>=`, `&&`, `||`), literais (`FLOAT_LIT` precedendo `INT_LIT`, `STRING_LIT` com escapes), identificadores (`[A-Za-z_][A-Za-z0-9_]*`) e comentários (`//...` e `/*...*/`).
 - Calcula a coluna exata (base 1) via `find_column(source, lexpos)` a partir da última quebra de linha.
-- Detecta e reporta 3 classes de erros léxicos com recuperação contínua:
+- Detecta e reporta 4 classes de erros léxicos com recuperação contínua:
   1. Caracteres inválidos (`t_error`, avançando 1 caractere com `skip(1)`);
   2. Strings não fechadas antes da quebra de linha ou EOF (`t_STRING_UNCLOSED`);
-  3. Comentários de bloco `/*` não fechados até o EOF (`t_COMMENT_BLOCK_UNCLOSED`).
+  3. Comentários de bloco `/*` não fechados até o EOF (`t_COMMENT_BLOCK_UNCLOSED`);
+  4. Literais numéricos fora do intervalo do tipo (`int` de 64 bits e `float` de precisão dupla).
 
 ### 4.2 Especificação Sintática — `src/parser.py` (equivalente a `.cup`)
 
 - Declara a classe `MiniLangParser` com `tokens`, símbolo inicial `start = "program"` e cada regra `p_*` contendo a produção GLC na docstring e a ação semântica de criação do nó da AST correspondente (com linha e coluna via `p.lineno(i)` e `p.lexpos(i)`).
-- Usa `yacc.yacc(module=self, ...)` para gerar o autômato LALR(1).
+- Usa `yacc.yacc(module=self, ...)` para gerar o autômato LALR(1) em memória, sem gravar `parsetab.py`.
 - Implementa `p_error(tok)` para reportar token inesperado ou fim inesperado de arquivo (EOF) com linha e coluna, em conjunto com `p_stmt_error_recovery` (`stmt : error SEMI`).
+- Árvores com mais de 100 níveis são rejeitadas com um erro sintático (`src/analyzer.py`), porque as fases seguintes percorrem a AST recursivamente.
 
 ---
 
@@ -245,13 +249,19 @@ Código-Fonte (.ml)
        │  AST Tipada + Tabela de Símbolos + Erros/Avisos Semânticos
        ▼
 [4] Relatório CLI (main.py + src/errors.py)
+       │  Somente programas sem erros
+       ▼
+[5] Gerador de código (src/codegen.py)
+       │  Bytecode de pilha (src/bytecode.py)
+       ▼
+[6] Máquina virtual (src/vm.py)
 ```
 
 ### 5.2 Configuração e Execução
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 
 # Execução básica
 .venv/bin/python main.py examples/valido_escopos.ml
@@ -259,11 +269,20 @@ python3 -m venv .venv
 # Execução exibindo também a lista de tokens
 .venv/bin/python main.py examples/valido_escopos.ml --tokens
 
-# Suíte de testes unitários
-.venv/bin/python -m unittest discover -s tests -v
+# Execução do programa
+.venv/bin/python main.py examples/primos.ml --run
+
+# Suíte de testes
+.venv/bin/pytest
 ```
 
-O executável `main.py` retorna código de saída `0` quando o arquivo é válido (0 erros) e `1` quando há erros léxicos, sintáticos ou semânticos.
+O executável `main.py` retorna código de saída `0` quando o arquivo é válido (0 erros), `1` quando há erros léxicos, sintáticos ou semânticos, `2` quando o arquivo não pode ser lido e `3` quando a execução com `--run` falha.
+
+### 5.3 Back-end
+
+A análise semântica anota cada expressão com o tipo inferido e cada uso de variável com o símbolo resolvido. O gerador de código usa essas anotações para emitir instruções tipadas (`IADD`, `FADD`, `CONCAT`), tornar explícita a promoção `int -> float` (`I2F`) e endereçar variáveis por slot, de modo que o sombreamento já está resolvido antes da execução. `&&` e `||` viram desvios e só avaliam o operando da direita quando necessário.
+
+A máquina virtual detecta o que a análise estática não consegue garantir: divisão por zero com divisor não literal, estouro numérico, leitura de variável sem valor e entrada inválida em `read`. Todos são reportados com linha e coluna.
 
 ---
 
@@ -488,9 +507,9 @@ break;                         // erro: 'break' fora de laço
 [ERRO SEMÂNTICO] Linha 25, Coluna 1: Comando 'break' só pode ser utilizado dentro de laços 'while' ou 'for'.
 ```
 
-### 7.4 Suíte de Testes Automatizados (`tests/test_analyzer.py`)
+### 7.4 Suíte de Testes Automatizados
 
-Foram implementados 10 testes unitários cobrindo:
+Os 10 testes da entrega original, em `tests/test_analyzer.py`, cobrem:
 1. Ausência de conflitos LALR(1) na geração da tabela do PLY (`test_grammar_has_no_lalr_conflicts`);
 2. Programa completo válido com todos os recursos da linguagem (`test_valid_complete_example`);
 3. Controle de escopos aninhados e *shadowing* (`test_valid_scopes_example`);
@@ -502,8 +521,10 @@ Foram implementados 10 testes unitários cobrindo:
 9. Isolamento do escopo de declaração do laço `for` (`test_for_scope_isolation`);
 10. Rejeição de `continue` fora de laço (`test_continue_outside_loop`).
 
+Os demais módulos em `tests/` cobrem lexer, parser, regras semânticas, bytecode e máquina virtual, CLI, API e uso concorrente do analisador.
+
 ---
 
 ## 8. Conclusão
 
-A integração de `ply.lex` e `ply.yacc` com uma Árvore Sintática Abstrata tipada e uma Tabela de Símbolos hierárquica permitiu implementar todo o front-end de análise da MiniLang de forma modular, extensível e livre de conflitos LALR(1). O sistema demonstra na prática o papel da gramática livre de contexto na construção estrutural do programa e a atuação da análise semântica na garantia de consistência de escopos, tipos e fluxo de controle, fornecendo diagnósticos precisos com linha e coluna.
+A integração de `ply.lex` e `ply.yacc` com uma Árvore Sintática Abstrata tipada e uma Tabela de Símbolos hierárquica permitiu implementar todo o front-end de análise da MiniLang de forma modular, extensível e livre de conflitos LALR(1). O sistema demonstra na prática o papel da gramática livre de contexto na construção estrutural do programa e a atuação da análise semântica na garantia de consistência de escopos, tipos e fluxo de controle, fornecendo diagnósticos precisos com linha e coluna. O back-end acrescentado depois reaproveita a AST anotada para gerar bytecode e executar os programas aprovados.
