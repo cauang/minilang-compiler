@@ -80,6 +80,8 @@ uvicorn src.api:app        # ou: docker compose up --build
 
 O playground fica em `http://127.0.0.1:8000/` e o Swagger em `/docs`.
 
+![Playground com o exemplo primos.ml à esquerda e o bytecode gerado à direita](docs/playground.jpg)
+
 | Rota | Função |
 | :--- | :--- |
 | `POST /api/v1/analyze` | Tokens, AST (texto e JSON), tabela de símbolos, bytecode e diagnósticos |
@@ -119,7 +121,7 @@ A API executa código de terceiros. A VM não tem instruções de acesso a arqui
 | String | 4.096 caracteres |
 | Profundidade da AST | 100 níveis (vale também na CLI) |
 
-Não há limite de requisições nem autenticação: para expor o serviço na internet, coloque-o atrás de um proxy que cuide disso.
+Não há limite de requisições nem autenticação: para expor o serviço na internet, coloque-o atrás de um proxy que cuide disso. O tamanho da resposta de `/analyze` também não é limitado: um código-fonte de 50 mil caracteres montado para isso gera mais de 15 MB, quase tudo na AST.
 
 A linguagem não tem funções, vetores nem conversão explícita de tipos, e o compilador não otimiza o bytecode. A profundidade máxima também vale para expressões longas: uma soma com mais de cerca de 95 parcelas precisa ser dividida.
 
