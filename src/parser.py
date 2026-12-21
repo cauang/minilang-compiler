@@ -369,18 +369,20 @@ class MiniLangParser:
     def p_error(self, tok) -> None:
         if tok is not None:
             col = find_column(self.source, tok.lexpos)
+            # TRUE/FALSE carregam bool do Python; a mensagem mostra a grafia da linguagem
+            lexeme = tok.type.lower() if tok.type in ("TRUE", "FALSE") else tok.value
             self.errors.append(
                 Diagnostic(
                     phase=DiagnosticPhase.SYNTAX,
-                    message=f"Token inesperado '{tok.value}' (tipo {tok.type}).",
+                    message=f"Token inesperado '{lexeme}' (tipo {tok.type}).",
                     line=tok.lineno,
                     column=col,
                 )
             )
         else:
-            lines = self.source.splitlines()
-            eof_line = max(1, len(lines))
-            eof_col = len(lines[-1]) + 1 if lines else 1
+            lines = self.source.rstrip().split("\n")
+            eof_line = len(lines)
+            eof_col = len(lines[-1]) + 1
             self.errors.append(
                 Diagnostic(
                     phase=DiagnosticPhase.SYNTAX,

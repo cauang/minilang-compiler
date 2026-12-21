@@ -8,6 +8,7 @@ recuperação de erros léxicos.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import List
@@ -28,6 +29,10 @@ _ESCAPE_MAP = {
 def _unescape_string(raw: str) -> str:
     return re.sub(r"\\(.)", lambda m: _ESCAPE_MAP.get(m.group(1), m.group(1)), raw)
 
+
+# 'int' é um inteiro de 64 bits com sinal
+INT_MIN = -(2**63)
+INT_MAX = 2**63 - 1
 
 # Palavras reservadas da MiniLang
 RESERVED = {
@@ -132,6 +137,16 @@ class MiniLangLexer:
         self.errors: List[Diagnostic] = []
         self.lexer = lex.lex(module=self)
 
+    def _report(self, message: str, t: lex.LexToken) -> None:
+        self.errors.append(
+            Diagnostic(
+                phase=DiagnosticPhase.LEXICAL,
+                message=message,
+                line=t.lineno,
+                column=find_column(self.source, t.lexpos),
+            )
+        )
+
     # Comentário de bloco bem formado: /* ... */
     def t_COMMENT_BLOCK(self, t: lex.LexToken) -> None:
         r"/\*[\s\S]*?\*/"
@@ -140,15 +155,7 @@ class MiniLangLexer:
     # Comentário de bloco não fechado: /* ... <EOF>
     def t_COMMENT_BLOCK_UNCLOSED(self, t: lex.LexToken) -> None:
         r"/\*[\s\S]*"
-        col = find_column(self.source, t.lexpos)
-        self.errors.append(
-            Diagnostic(
-                phase=DiagnosticPhase.LEXICAL,
-                message="Comentário de bloco '/*' não foi fechado antes do fim do arquivo.",
-                line=t.lineno,
-                column=col,
-            )
-        )
+        self._report("Comentário de bloco '/*' não foi fechado antes do fim do arquivo.", t)
         t.lexer.lineno += t.value.count("\n")
 
     # Comentário de linha: // ...
@@ -157,14 +164,23 @@ class MiniLangLexer:
 
     # Literal ponto flutuante (deve preceder INT_LIT)
     def t_FLOAT_LIT(self, t: lex.LexToken) -> lex.LexToken:
-        r"\d+\.\d+"
-        t.value = float(t.value)
+        r"[0-9]+\.[0-9]+"
+        value = float(t.value)
+        if math.isinf(value):
+            self._report("Literal 'float' fora do intervalo representável.", t)
+            value = 1.0  # valor neutro: evita erros semânticos em cascata
+        t.value = value
         return t
 
     # Literal inteiro
     def t_INT_LIT(self, t: lex.LexToken) -> lex.LexToken:
-        r"\d+"
-        t.value = int(t.value)
+        r"[0-9]+"
+        digits = t.value.lstrip("0") or "0"
+        # O teste de comprimento evita converter literais arbitrariamente longos
+        if len(digits) > len(str(INT_MAX)) or int(digits) > INT_MAX:
+            self._report(f"Literal 'int' fora do intervalo de 64 bits (máximo {INT_MAX}).", t)
+            digits = "1"  # valor neutro: evita erros semânticos em cascata
+        t.value = int(digits)
         return t
 
     # Literal string válido (suporta sequências de escape básicas)
@@ -176,15 +192,7 @@ class MiniLangLexer:
     # Literal string não fechado até a quebra de linha ou EOF
     def t_STRING_UNCLOSED(self, t: lex.LexToken) -> None:
         r'"([^"\\\n]|\\.)*'
-        col = find_column(self.source, t.lexpos)
-        self.errors.append(
-            Diagnostic(
-                phase=DiagnosticPhase.LEXICAL,
-                message="Literal string não fechado (aspas '\"' ausentes).",
-                line=t.lineno,
-                column=col,
-            )
-        )
+        self._report("Literal string não fechado (aspas '\"' ausentes).", t)
 
     # Identificadores e palavras reservadas
     def t_ID(self, t: lex.LexToken) -> lex.LexToken:
@@ -203,15 +211,7 @@ class MiniLangLexer:
 
     # Erro léxico para qualquer caractere inválido
     def t_error(self, t: lex.LexToken) -> None:
-        col = find_column(self.source, t.lexpos)
-        self.errors.append(
-            Diagnostic(
-                phase=DiagnosticPhase.LEXICAL,
-                message=f"Caractere inválido '{t.value[0]}'.",
-                line=t.lineno,
-                column=col,
-            )
-        )
+        self._report(f"Caractere inválido '{t.value[0]}'.", t)
         t.lexer.skip(1)
 
     def reset(self, source: str) -> None:

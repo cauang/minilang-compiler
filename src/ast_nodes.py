@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Tuple
 
@@ -228,7 +229,8 @@ class Literal(ASTNode):
     literal_type: str = ""
 
     def label(self) -> str:
-        repr_val = f'"{self.value}"' if self.literal_type == "string" else repr(self.value)
+        # Notação JSON: strings com escapes em uma única linha e booleanos como na linguagem
+        repr_val = json.dumps(self.value, ensure_ascii=False)
         return f"Literal({self.literal_type}: {repr_val}) [lin {self.line}, col {self.column}]"
 
 

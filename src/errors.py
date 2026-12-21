@@ -27,11 +27,13 @@ class Diagnostic:
         if not source or self.line < 1:
             return header
 
-        lines = source.splitlines()
+        # Só '\n' conta como quebra de linha, como no lexer (splitlines() aceita outras)
+        lines = source.split("\n")
         if self.line > len(lines):
             return header
 
-        code_line = lines[self.line - 1]
-        caret_offset = max(0, self.column - 1)
-        pointer = " " * caret_offset + "^"
+        code_line = lines[self.line - 1].rstrip("\r")
+        prefix = code_line[: max(0, self.column - 1)]
+        # Preserva tabulações para que o '^' fique alinhado à coluna reportada
+        pointer = "".join("\t" if char == "\t" else " " for char in prefix) + "^"
         return f"{header}\n    {self.line:>4} | {code_line}\n         | {pointer}"
