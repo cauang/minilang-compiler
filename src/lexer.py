@@ -8,9 +8,13 @@ recuperação de erros léxicos.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 from typing import List
+
+import ply.lex as lex
+
+from src.errors import Diagnostic, DiagnosticPhase
 
 _ESCAPE_MAP = {
     '"': '"',
@@ -24,9 +28,6 @@ _ESCAPE_MAP = {
 def _unescape_string(raw: str) -> str:
     return re.sub(r"\\(.)", lambda m: _ESCAPE_MAP.get(m.group(1), m.group(1)), raw)
 
-import ply.lex as lex
-
-from src.errors import Diagnostic, DiagnosticPhase
 
 # Palavras reservadas da MiniLang
 RESERVED = {

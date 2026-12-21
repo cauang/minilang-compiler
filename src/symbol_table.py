@@ -140,10 +140,7 @@ class SymbolTable:
             for sym in symbols
         ]
 
-        widths = [
-            max(len(headers[i]), *(len(row[i]) for row in rows))
-            for i in range(len(headers))
-        ]
+        widths = [max(len(headers[i]), *(len(row[i]) for row in rows)) for i in range(len(headers))]
 
         def fmt_row(cols: List[str]) -> str:
             return "│ " + " │ ".join(col.ljust(widths[i]) for i, col in enumerate(cols)) + " │"

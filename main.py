@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import List
 
 from src.analyzer import AnalysisResult, MiniLangAnalyzer
@@ -57,10 +57,14 @@ def print_report(filepath: str, result: AnalysisResult, show_tokens: bool = Fals
             print()
 
     print(sep)
-    status = "APROVADO (0 erros)" if result.success else (
-        f"REPROVADO ({len(result.lexical_errors)} léxico(s), "
-        f"{len(result.syntax_errors)} sintático(s), "
-        f"{len(result.semantic_errors)} semântico(s))"
+    status = (
+        "APROVADO (0 erros)"
+        if result.success
+        else (
+            f"REPROVADO ({len(result.lexical_errors)} léxico(s), "
+            f"{len(result.syntax_errors)} sintático(s), "
+            f"{len(result.semantic_errors)} semântico(s))"
+        )
     )
     print(f"RESULTADO FINAL: {status} | Avisos: {len(result.warnings)}")
     print(sep)

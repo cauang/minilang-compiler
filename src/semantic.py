@@ -14,8 +14,8 @@ from __future__ import annotations
 from typing import List, Optional
 
 from src.ast_nodes import (
-    ASTNode,
     Assign,
+    ASTNode,
     BinaryOp,
     Block,
     BreakStmt,
