@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from src.analyzer import MiniLangAnalyzer
@@ -17,6 +17,9 @@ from src.codegen import compile_program
 from src.errors import Diagnostic
 from src.vm import VirtualMachine, VMLimits
 
+PLAYGROUND_HTML = (Path(__file__).resolve().parent / "static" / "index.html").read_text(
+    encoding="utf-8"
+)
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
 
 # Limites para executar código não confiável; ver "Limites" no README
@@ -116,6 +119,11 @@ def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
     # JSON, mas não em UTF-8) a própria resposta de erro falharia com 500
     detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def playground() -> str:
+    return PLAYGROUND_HTML
 
 
 @app.get("/health", tags=["System"])

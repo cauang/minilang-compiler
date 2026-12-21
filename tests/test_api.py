@@ -184,3 +184,11 @@ def test_invalid_requests_are_rejected_without_echo(body):
     resp = client.post("/api/v1/run", content=body, headers={"content-type": "application/json"})
     assert resp.status_code == 422
     assert len(resp.content) < 500
+
+
+def test_playground_is_self_contained():
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/html")
+    assert "://" not in resp.text  # nenhum recurso externo
+    assert "innerHTML" not in resp.text
