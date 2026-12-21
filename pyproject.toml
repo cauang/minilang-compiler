@@ -1,8 +1,9 @@
 [project]
 name = "minilang-compiler"
 version = "1.0.0"
-description = "Lexical, LALR(1) syntax, and semantic analyzer for MiniLang in Python + PLY with CLI and FastAPI REST interface."
+description = "Compiler for MiniLang in Python + PLY: LALR(1) front end, stack bytecode and virtual machine, with CLI and FastAPI."
 requires-python = ">=3.11"
+license = "MIT"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
