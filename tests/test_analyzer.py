@@ -18,13 +18,13 @@ EXAMPLES_DIR = ROOT_DIR / "examples"
 class TestMiniLangAnalyzer(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.analyzer = MiniLangAnalyzer(write_tables=False)
+        cls.analyzer = MiniLangAnalyzer()
 
     def test_grammar_has_no_lalr_conflicts(self) -> None:
         """Verifica se a gramática LALR(1) gerada pelo PLY tem zero conflitos."""
         stderr_buf = io.StringIO()
         with contextlib.redirect_stderr(stderr_buf):
-            parser_obj = MiniLangParser(write_tables=False, debug=False)
+            parser_obj = MiniLangParser()
         self.assertIsNotNone(parser_obj.parser)
         self.assertEqual(
             stderr_buf.getvalue(), "", f"Avisos/conflitos PLY: {stderr_buf.getvalue()}"

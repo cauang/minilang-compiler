@@ -40,17 +40,13 @@ class MiniLangParser:
     tokens = tokens
     start = "program"
 
-    def __init__(self, write_tables: bool = True, debug: bool = False) -> None:
+    def __init__(self) -> None:
         self.lexer_wrapper = MiniLangLexer()
         self.source: str = ""
         self.errors: List[Diagnostic] = []
-        self.parser = yacc.yacc(
-            module=self,
-            write_tables=write_tables,
-            debug=debug,
-            tabmodule="src.parsetab",
-            outputdir="src",
-        )
+        # As tabelas LALR(1) são geradas em memória (poucos milissegundos): nada é
+        # gravado em disco, então o pacote roda em sistema de arquivos somente leitura.
+        self.parser = yacc.yacc(module=self, write_tables=False, debug=False)
 
     def _col(self, p: yacc.YaccProduction, index: int) -> int:
         return find_column(self.source, p.lexpos(index))

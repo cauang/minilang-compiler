@@ -78,7 +78,7 @@ app = FastAPI(
     ),
 )
 
-_analyzer = MiniLangAnalyzer(write_tables=False, debug=False)
+_analyzer = MiniLangAnalyzer()
 
 
 @app.get("/health", tags=["System"])

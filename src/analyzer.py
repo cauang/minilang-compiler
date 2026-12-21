@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -34,14 +35,23 @@ class AnalysisResult:
 
 
 class MiniLangAnalyzer:
-    """Facade integrando análise léxica, sintática (PLY) e semântica."""
+    """Facade integrando análise léxica, sintática (PLY) e semântica.
 
-    def __init__(self, write_tables: bool = True, debug: bool = False) -> None:
+    Lexer, parser e analisador semântico guardam estado durante a análise, e a API
+    atende requisições em várias threads; por isso cada análise roda sob um lock.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
         self._tokenizer = MiniLangLexer()
-        self._parser = MiniLangParser(write_tables=write_tables, debug=debug)
+        self._parser = MiniLangParser()
         self._semantic = SemanticAnalyzer()
 
     def analyze(self, source: str) -> AnalysisResult:
+        with self._lock:
+            return self._analyze(source)
+
+    def _analyze(self, source: str) -> AnalysisResult:
         # 1) Tokenização dedicada (para listagem e coleta completa de erros léxicos)
         tokens_list = self._tokenizer.tokenize(source)
 
