@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
-from typing import Any, List, Optional, Tuple
+from dataclasses import dataclass, field, fields
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.symbol_table import Symbol
 
@@ -19,6 +19,19 @@ class ASTNode:
 
     def children(self) -> List[Tuple[str, Any]]:
         return []
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Representação estruturada do nó, pronta para serialização em JSON."""
+        data: Dict[str, Any] = {"type": self.__class__.__name__}
+        for item in fields(self):
+            value = getattr(self, item.name)
+            if isinstance(value, ASTNode):
+                data[item.name] = value.to_dict()
+            elif isinstance(value, list):
+                data[item.name] = [child.to_dict() for child in value]
+            elif item.name != "symbol":
+                data[item.name] = value
+        return data
 
     def format_tree(self) -> str:
         lines: List[str] = [self.label()]
