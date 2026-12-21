@@ -153,6 +153,7 @@ class SemanticAnalyzer:
             )
             return
 
+        node.symbol = self.symbol_table.current_scope.lookup_local(node.name)
         if init_type is not None and not is_assignable(node.var_type, init_type):
             self._error(
                 f"Incompatibilidade de tipos na inicialização de '{node.name}': "
@@ -171,6 +172,7 @@ class SemanticAnalyzer:
                 node.column,
             )
             return
+        node.symbol = symbol
 
         if expr_type is not None and not is_assignable(symbol.sym_type, expr_type):
             self._error(
@@ -252,6 +254,7 @@ class SemanticAnalyzer:
                 node.column,
             )
             return
+        node.symbol = symbol
         symbol.initialized = True
 
     def _visit_BreakStmt(self, node: BreakStmt) -> None:
@@ -288,6 +291,7 @@ class SemanticAnalyzer:
             node.inferred_type = ERROR_TYPE
             return ERROR_TYPE
 
+        node.symbol = symbol
         symbol.used = True
         if not symbol.initialized:
             self._warning(

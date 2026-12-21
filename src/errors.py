@@ -8,6 +8,7 @@ class DiagnosticPhase(str, Enum):
     LEXICAL = "ERRO LÉXICO"
     SYNTAX = "ERRO SINTÁTICO"
     SEMANTIC = "ERRO SEMÂNTICO"
+    RUNTIME = "ERRO DE EXECUÇÃO"
     WARNING = "AVISO SEMÂNTICO"
 
 

@@ -6,6 +6,8 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Tuple
 
+from src.symbol_table import Symbol
+
 
 @dataclass
 class ASTNode:
@@ -76,6 +78,7 @@ class VarDecl(ASTNode):
     var_type: str = ""
     name: str = ""
     initializer: Optional[ASTNode] = None
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         return f"VarDecl({self.var_type} {self.name}) [lin {self.line}, col {self.column}]"
@@ -90,6 +93,7 @@ class VarDecl(ASTNode):
 class Assign(ASTNode):
     name: str = ""
     value: Optional[ASTNode] = None
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         return f"Assign({self.name}) [lin {self.line}, col {self.column}]"
@@ -172,6 +176,7 @@ class PrintStmt(ASTNode):
 @dataclass
 class ReadStmt(ASTNode):
     name: str = ""
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         return f"ReadStmt({self.name}) [lin {self.line}, col {self.column}]"
@@ -238,6 +243,7 @@ class Literal(ASTNode):
 class Identifier(ASTNode):
     name: str = ""
     inferred_type: Optional[str] = None
+    symbol: Optional[Symbol] = None  # preenchido pela análise semântica
 
     def label(self) -> str:
         type_info = f" : {self.inferred_type}" if self.inferred_type else ""
